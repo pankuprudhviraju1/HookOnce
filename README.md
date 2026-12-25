@@ -1,10 +1,12 @@
-# Idempotent Webhook Ingestion Service
+# HookOnce
 
-A production-minded Go service that fixes duplicate delivery, partial-write, background-work, restart, and cache-consistency failures in an at-least-once call-webhook pipeline.
+**What happens when the same webhook arrives 20 times at once?** This Go service records one event and updates the account total once. A PostgreSQL transaction protects the count, and the service can recover unfinished recording work after a restart.
+
+[Read the investigation](SOLUTION.md) · [See the concurrency test](internal/ingest/service_test.go) · [Inspect the transaction](internal/store/store.go)
 
 ![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-source%20of%20truth-4169E1?logo=postgresql&logoColor=white) ![Redis](https://img.shields.io/badge/Redis-connected-DC382D?logo=redis&logoColor=white)
 
-## What was fixed
+## How duplicate delivery is handled
 
 - Atomic idempotency with a unique `event_id` constraint and `INSERT ... ON CONFLICT DO NOTHING`
 - One transaction for the event, call upsert, and account aggregate
@@ -18,8 +20,8 @@ The full investigation and trade-offs are documented in [SOLUTION.md](SOLUTION.m
 ## Run locally
 
 ```bash
-git clone https://github.com/pankuprudhviraju1/webhook-ingest.git
-cd webhook-ingest
+git clone https://github.com/pankuprudhviraju1/HookOnce.git
+cd HookOnce
 docker compose up -d --build
 curl localhost:8080/healthz
 go test ./...
@@ -69,4 +71,8 @@ migrations/           database invariants and schema changes
 
 ## Scaling direction
 
-At 10,000 webhooks/second, durably append before acknowledgement, partition consumers by account/call, batch database work, and move recording processing to a durable queue with leases, retries, dead-letter handling, and queue-lag metrics.
+For a target of 10,000 webhooks per second, I would partition consumers by account or call, batch database writes and move recording processing to a durable queue with retries. This is a design target. The linked test checks correctness under duplicate delivery.
+
+---
+
+[HookOnce on GitHub](https://github.com/pankuprudhviraju1/HookOnce) · [Prudhvi Raju Panku](https://github.com/pankuprudhviraju1) · [LinkedIn](https://www.linkedin.com/in/p-prudhvi-raju/)
